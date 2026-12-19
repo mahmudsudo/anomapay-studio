@@ -1,16 +1,32 @@
-# AnomaPay Studio — private payments made understandable
+# AnomaPay Studio
 
-AnomaPay Studio is an onboarding and payment-intent workspace that helps a user create, understand, and authorize a private onchain payment. The goal is to make privacy usable: explain what is public, what stays private, what a recipient can see, and what the user is authorizing.
+A privacy-aware payment-intent workspace for the BNB Chain AnomaPay track. It helps users describe a payment, validate its basic fields, and review the privacy questions that must be answered before execution.
 
-## Planned experience
-1. Explain the user's payment goal in plain language.
-2. Build a payment intent and show the exact recipient, asset, amount, network, and privacy properties.
-3. Validate the intent and show a preflight summary.
-4. Require explicit confirmation before invoking AnomaPay.
-5. Return verifiable execution evidence and a human-readable receipt.
+## Current functionality
 
-## Track fit
-The BNB Chain Privacy Hackathon's AnomaPay track focuses on making onchain privacy easier to use or understand. Keep the actual AnomaPay integration central; a generic wallet mock is not enough.
+- Responsive Next.js interface for recipient, asset, amount, network, and purpose.
+- Server-side preflight validation with bounded input lengths and positive decimal amounts.
+- Explicit acknowledgement gate before preflight.
+- Structured response that separates validated intent fields from unverified privacy claims and execution status.
+- No wallet connection, SDK invocation, deposit, or on-chain transaction is performed.
 
-## Status
-Bootstrap only. Real AnomaPay SDK integration and onchain evidence remain to be implemented.
+## Local development
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:3000.
+
+## API
+
+`POST /api/preflight` accepts JSON with `recipient`, `asset`, `amount`, `network`, optional `purpose`, and `acknowledged: true`. It returns a validated intent plus a privacy review checklist. Invalid input returns HTTP 400.
+
+## Integration status
+
+The AnomaPay SDK and a live BNB Chain flow are not configured yet. The current response deliberately reports `liveIntegration: not_configured` and `verified: false`. Do not present the preflight as a private transaction or claim privacy guarantees until the official SDK flow has been integrated and verified on testnet.
+
+## Safety
+
+This repository is experimental and unaudited. Never use it to manage production funds. A preflight result is not a wallet signature, transaction simulation, security audit, or proof of confidentiality.
