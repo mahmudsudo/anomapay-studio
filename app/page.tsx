@@ -1,61 +1,133 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 
-type Result = { error?: string; status?: string; intent?: Record<string, string>; privacyReview?: { verified: boolean; statement: string; questions: string[] }; execution?: { started: boolean; requiresWalletAuthorization: boolean; liveIntegration: string } };
+const PRF_SALT = "anomapay-studio:keyring:v1";
+const CREDENTIAL_KEY = "anomapay-studio:passkey-id";
+
+function toBase64Url(bytes: ArrayBuffer) {
+  const binary = String.fromCharCode(...new Uint8Array(bytes));
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function fromBase64Url(value: string) {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((value.length + 3) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
 
 export default function Home() {
+  const [payAddress, setPayAddress] = useState("");
   const [recipient, setRecipient] = useState("");
-  const [asset, setAsset] = useState("BNB");
-  const [amount, setAmount] = useState("");
-  const [network, setNetwork] = useState("BNB Chain");
-  const [purpose, setPurpose] = useState("");
-  const [acknowledged, setAcknowledged] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
+  const [recipientValid, setRecipientValid] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [identityReady, setIdentityReady] = useState(false);
 
-  async function preflight(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setResult(null);
+  async function setupIdentity() {
+    setBusy(true); setStatus("");
     try {
-      const response = await fetch("/api/preflight", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipient, asset, amount, network, purpose, acknowledged }),
-      });
-      setResult(await response.json());
-    } catch { setResult({ error: "Could not reach the preflight service. Retry when online." }); }
-    finally { setBusy(false); }
+      if (!window.PublicKeyCredential || !navigator.credentials) {
+        throw new Error("This browser does not support WebAuthn passkeys.");
+      }
+      const sdk = await import("@anomaorg/anoma-app-sdk");
+      await sdk.initSdk();
+
+      const savedId = localStorage.getItem(CREDENTIAL_KEY);
+      let credential: Credential | null = null;
+      if (savedId) {
+        credential = await navigator.credentials.get({
+          publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            allowCredentials: [{ id: fromBase64Url(savedId), type: "public-key" }],
+            userVerification: "preferred",
+            extensions: { prf: { eval: { first: new TextEncoder().encode(PRF_SALT) } } },
+          } as PublicKeyCredentialRequestOptions,
+        });
+      }
+
+      if (!credential) {
+        credential = await navigator.credentials.create({
+          publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            rp: { name: "AnomaPay Studio" },
+            user: {
+              id: crypto.getRandomValues(new Uint8Array(16)),
+              name: "anomapay-user",
+              displayName: "AnomaPay User",
+            },
+            pubKeyCredParams: [{ alg: -7, type: "public-key" }],
+            authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
+            attestation: "none",
+            extensions: { prf: { eval: { first: new TextEncoder().encode(PRF_SALT) } } },
+          } as PublicKeyCredentialCreationOptions,
+        });
+        if (credential) localStorage.setItem(CREDENTIAL_KEY, toBase64Url((credential as PublicKeyCredential).rawId));
+      }
+
+      if (!credential) throw new Error("Passkey operation was cancelled.");
+      const keyring = sdk.createUserKeyringFromPasskey(
+        credential as Parameters<typeof sdk.createUserKeyringFromPasskey>[0],
+        PRF_SALT,
+      );
+      const address = sdk.getPayAddressFromKeyring(keyring);
+      if (!address || !sdk.isValidPayAddress(address)) {
+        throw new Error("The SDK did not produce a valid Anoma Pay Address.");
+      }
+      setPayAddress(address);
+      setIdentityReady(true);
+      setStatus("Anoma identity ready. Your private keyring is derived from the passkey PRF and remains in memory; only the public Pay Address is displayed.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not initialize the Anoma identity.");
+    } finally { setBusy(false); }
+  }
+
+  async function validateRecipient() {
+    setRecipientValid(null);
+    try {
+      const sdk = await import("@anomaorg/anoma-app-sdk");
+      setRecipientValid(sdk.isValidPayAddress(recipient.trim()));
+    } catch { setRecipientValid(false); }
+  }
+
+  async function copyAddress() {
+    try { await navigator.clipboard.writeText(payAddress); setStatus("Pay Address copied."); }
+    catch { setStatus("Clipboard unavailable. Select and copy the address manually."); }
   }
 
   return <main>
     <header>
-      <div className="eyebrow">BNB Chain · AnomaPay track</div>
-      <h1>Make private payments legible.</h1>
-      <p>AnomaPay Studio turns a payment goal into a reviewable intent. Understand what you are authorizing, check the details, and make privacy claims only when the underlying route proves them.</p>
+      <div className="eyebrow">AnomaPay · BNB Chain Privacy Hackathon</div>
+      <h1>Private payments, clearer UX.</h1>
+      <p>Generate an Anoma Pay identity with a passkey, share a Pay Address, and validate recipient addresses before a payment flow. This build uses the official Anoma App SDK.</p>
     </header>
     <section className="panel">
-      <h2>1. Describe the payment</h2>
-      <form onSubmit={preflight}>
-        <div className="grid">
-          <div><label>Recipient</label><input value={recipient} onChange={e=>setRecipient(e.target.value)} placeholder="Recipient address or handle" required /></div>
-          <div><label>Asset</label><select value={asset} onChange={e=>setAsset(e.target.value)}><option>BNB</option><option>USDT</option><option>USDC</option><option>Other (specify in purpose)</option></select></div>
-          <div><label>Amount</label><input value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" inputMode="decimal" required /></div>
-          <div><label>Network</label><select value={network} onChange={e=>setNetwork(e.target.value)}><option>BNB Chain</option><option>BNB Smart Chain Testnet</option></select></div>
-        </div>
-        <div style={{marginTop:16}}><label>Payment purpose (optional)</label><input value={purpose} onChange={e=>setPurpose(e.target.value)} placeholder="e.g. Contractor payment" /></div>
-        <p className="note">This preflight validates intent fields only. It does not connect a wallet, invoke AnomaPay, or move funds.</p>
-        <label style={{display:"flex",gap:10,alignItems:"flex-start",marginTop:16}}><input type="checkbox" checked={acknowledged} onChange={e=>setAcknowledged(e.target.checked)} style={{width:18,margin:0}} />I understand that privacy guarantees depend on the actual route and have not yet been verified here.</label>
-        <button disabled={busy}>{busy ? "Checking…" : "Run payment preflight"}</button>
-      </form>
+      <h2>1. Create or restore your passkey identity</h2>
+      <p>Passkey PRF output derives the Anoma key hierarchy. The application does not upload your passkey or private keyring. Your browser stores only the public credential ID to find the same passkey again.</p>
+      <button disabled={busy} onClick={setupIdentity}>{busy ? "Working…" : identityReady ? "Refresh passkey identity" : "Create / restore with passkey"}</button>
+      {status && <div className="result" style={{marginTop:14}}>{status}</div>}
     </section>
-    {result && <section className="panel"><h2>2. Preflight result</h2><div className="result">{result.error ?? JSON.stringify(result,null,2)}</div></section>}
+    {payAddress && <section className="panel">
+      <h2>2. Your Anoma Pay Address</h2>
+      <div className="result" style={{wordBreak:"break-all"}}>{payAddress}</div>
+      <button onClick={copyAddress}>Copy Pay Address</button>
+      <span className="pill">SDK-validated address</span>
+    </section>}
     <section className="panel">
-      <h2>3. Privacy review checklist</h2>
+      <h2>3. Validate a recipient</h2>
+      <label>Recipient Pay Address</label>
+      <input value={recipient} onChange={e=>{setRecipient(e.target.value);setRecipientValid(null);}} placeholder="Paste a recipient's Anoma Pay Address" />
+      <button className="secondary" onClick={validateRecipient} disabled={!recipient.trim()}>Validate address</button>
+      {recipientValid !== null && <p className="note">{recipientValid ? "Valid Anoma Pay Address checksum and encoding." : "Invalid address. Check the copied value with the recipient."}</p>}
+    </section>
+    <section className="panel">
+      <h2>Integration status</h2>
       <div className="columns">
-        <div className="tile"><strong>Visibility</strong><p>Identify what sender, recipient, amount, and metadata are visible to each party.</p></div>
-        <div className="tile"><strong>Trust model</strong><p>Disclose relayers, custody, proofs, and any party able to censor or observe a payment.</p></div>
-        <div className="tile"><strong>Authorization</strong><p>Show exact payment details and require a wallet approval before execution.</p></div>
+        <div className="tile"><strong>Implemented</strong><p>Official SDK, WASM initialization, passkey PRF key derivation, Pay Address generation and validation.</p></div>
+        <div className="tile"><strong>Not yet enabled</strong><p>Token discovery, private balance indexing, deposits, private transfers, and withdrawals.</p></div>
+        <div className="tile"><strong>External dependency</strong><p>Live Anoma backend, indexer and Envio services plus the supported BNB token/contract configuration.</p></div>
       </div>
-      <p className="note">Integration status: AnomaPay SDK and live on-chain execution are not configured in this build. No privacy guarantee or transaction is claimed.</p>
+      <p className="note">No funds are moved by this page. A valid Pay Address is an identity, not proof of a completed private payment.</p>
     </section>
   </main>;
 }
