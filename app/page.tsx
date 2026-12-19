@@ -67,7 +67,7 @@ export default function Home() {
 
       if (!credential) throw new Error("Passkey operation was cancelled.");
       const keyring = sdk.createUserKeyringFromPasskey(
-        credential as Parameters<typeof sdk.createUserKeyringFromPasskey>[0],
+        credential as unknown as Parameters<typeof sdk.createUserKeyringFromPasskey>[0],
         PRF_SALT,
       );
       const address = sdk.getPayAddressFromKeyring(keyring);
