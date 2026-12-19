@@ -1,32 +1,43 @@
 # AnomaPay Studio
 
-A privacy-aware payment-intent workspace for the BNB Chain AnomaPay track. It helps users describe a payment, validate its basic fields, and review the privacy questions that must be answered before execution.
+A BNB Chain privacy UX prototype using the official Anoma App SDK.
 
-## Current functionality
+## Implemented
 
-- Responsive Next.js interface for recipient, asset, amount, network, and purpose.
-- Server-side preflight validation with bounded input lengths and positive decimal amounts.
-- Explicit acknowledgement gate before preflight.
-- Structured response that separates validated intent fields from unverified privacy claims and execution status.
-- No wallet connection, SDK invocation, deposit, or on-chain transaction is performed.
+- Initializes the Anoma SDK and its WASM bindings on demand.
+- Creates or restores a keyring from a WebAuthn passkey PRF output.
+- Derives an Anoma Pay Address using the SDK.
+- Validates a recipient Pay Address with the SDK's checksum and encoding validation.
+- Keeps the keyring in memory; stores only the public WebAuthn credential ID in localStorage so the same passkey can be found again.
 
 ## Local development
+
+Node.js 22 or later is required.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. Passkeys require a secure context (HTTPS, or localhost during development) and an authenticator/browser that supports the WebAuthn PRF extension.
 
-## API
+## Privacy and security notes
 
-`POST /api/preflight` accepts JSON with `recipient`, `asset`, `amount`, `network`, optional `purpose`, and `acknowledged: true`. It returns a validated intent plus a privacy review checklist. Invalid input returns HTTP 400.
+- The private keyring is derived locally from the passkey PRF output and is not sent to this application's server.
+- The passkey credential ID is public metadata, not a private key.
+- The keyring currently remains in page memory. Reload the page and use the same passkey to derive it again.
+- Do not export, log, or transmit the keyring or PRF output.
+- A Pay Address is a recipient identity, not proof that a payment has occurred.
 
-## Integration status
+## Not yet implemented
 
-The AnomaPay SDK and a live BNB Chain flow are not configured yet. The current response deliberately reports `liveIntegration: not_configured` and `verified: false`. Do not present the preflight as a private transaction or claim privacy guarantees until the official SDK flow has been integrated and verified on testnet.
+The next milestone is the complete AnomaPay payment flow: BNB chain configuration, token registry, Indexer key registration, encrypted resource retrieval, private balance calculation, deposit/mint, private transfer, backend proving and transaction-status tracking, and withdrawal/burn. Those operations require the official Anoma backend/indexer endpoints and supported chain/token configuration. This repository does not claim a live private payment or on-chain transaction yet.
 
-## Safety
+## References
 
-This repository is experimental and unaudited. Never use it to manage production funds. A preflight result is not a wallet signature, transaction simulation, security audit, or proof of confidentiality.
+- [Anoma App SDK](https://docs.anoma.net/sdk-overview)
+- [Anoma SDK getting started](https://docs.anoma.net/getting-started)
+- [Build a simple AnomaPay app](https://docs.anoma.net/build-simple-app)
+- [AnomaPay introduction](https://docs.anoma.net/anoma-pay-introduction)
+
+No funds move in the current build. Experimental and unaudited.
