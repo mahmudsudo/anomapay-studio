@@ -45,9 +45,10 @@ export default function Home(){
   try{
    await initSdk();
    if(!window.PublicKeyCredential||!navigator.credentials)throw new Error("This browser does not support WebAuthn passkeys.");
+   const prfSalt=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(PRF_SALT)));
    const saved=localStorage.getItem(CREDENTIAL_KEY);
    let credential:Credential|null=null;
-   if(saved)credential=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{id:fromBase64Url(saved),type:"public-key"}],userVerification:"preferred",extensions:{prf:{eval:{first:new TextEncoder().encode(PRF_SALT)}}}} as PublicKeyCredentialRequestOptions});
+   if(saved)credential=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{id:fromBase64Url(saved),type:"public-key"}],userVerification:"preferred",extensions:{prf:{eval:{first:prfSalt}}}} as PublicKeyCredentialRequestOptions});
    if(!credential){
     credential=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:"AnomaPay Studio"},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:"anomapay-user",displayName:"AnomaPay User"},pubKeyCredParams:[{alg:-7,type:"public-key"}],authenticatorSelection:{residentKey:"preferred",userVerification:"preferred"},attestation:"none",extensions:{prf:{eval:{first:new TextEncoder().encode(PRF_SALT)}}}} as PublicKeyCredentialCreationOptions});
     if(credential)localStorage.setItem(CREDENTIAL_KEY,toBase64Url((credential as PublicKeyCredential).rawId));
