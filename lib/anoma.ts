@@ -162,7 +162,7 @@ export async function waitForPrivateTransaction(
   const terminal = new Set(["Proven", "Failed", "Unprocessable"]);
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const result = await backend.transactionStatus(transactionId as `0x${string}`);
+    const result = await backend.transactionStatus(transactionId as never);
     onStatus?.(result.status);
     if (result.status === "Proven") {
       if (!result.hash) throw new Error("The prover marked the transaction proven without returning an on-chain hash.");
