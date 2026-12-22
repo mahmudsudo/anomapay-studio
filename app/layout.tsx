@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: "AnomaPay Studio",
-  description: "Private USDT payments on BNB Chain, powered by AnomaPay.",
+  description: "A privacy-first payment identity and intent preflight experience for AnomaPay on BNB Chain.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><Providers>{children}</Providers></body></html>;
+  return <html lang="en"><body>{children}</body></html>;
 }
