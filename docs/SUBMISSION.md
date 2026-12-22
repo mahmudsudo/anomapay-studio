@@ -31,6 +31,8 @@ AnomaPay Studio uses the Anoma App SDK and passkeys to create a payment identity
 Demo: https://anomapay-studio.onrender.com
 Code: https://github.com/mahmudsudo/anomapay-studio
 
+@BNBCHAIN #BNBPrivacyHackathon
+
 ## 3-minute video outline
 0:00–0:25 — Problem: privacy tools often make simple payment tasks feel difficult. Users need a clear identity and a safe way to request payment.
 
