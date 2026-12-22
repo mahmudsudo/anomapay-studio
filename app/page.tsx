@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createUserKeyringFromPasskey,
   getPayAddressFromKeyring,
@@ -29,6 +29,16 @@ export default function Home(){
  const [message,setMessage]=useState("");
 
  const validRecipient=useMemo(()=>recipient.trim()?isValidPayAddress(recipient.trim()):false,[recipient]);
+
+ useEffect(()=>{
+  const encoded=new URLSearchParams(window.location.search).get("request");
+  if(!encoded)return;
+  try{
+   const request=JSON.parse(atob(encoded));
+   if(request.protocol!=="anoma-pay-request"||request.version!==1||!isValidPayAddress(request.recipient))throw new Error("Invalid payment request link.");
+   setRecipient(request.recipient);setAsset(request.asset??"USDT");setAmount(request.amount??"1");setPurpose(request.purpose??"invoice");setMessage("Payment request loaded. Review the recipient and details before preflight.");
+  }catch(e){setMessage(e instanceof Error?e.message:"Could not load payment request.");}
+ },[]);
 
  async function createIdentity(){
   setBusy(true);setMessage("");
