@@ -1,73 +1,47 @@
 # AnomaPay Studio
 
-**Private USDT payments on BNB Smart Chain using the official Anoma App SDK.**
+**Passkey-based Anoma payment identity and privacy-aware intent preflight for BNB Chain.**
 
-AnomaPay Studio makes the shielded payment lifecycle easier to understand and use: create a passkey-derived identity, deposit USDT, share a Pay Address, send privately, and withdraw back to a BNB wallet.
+This build focuses on the user-facing privacy experience: creating a keyring with the official Anoma SDK, generating a valid Pay Address, creating a payment request link, validating recipient addresses, and reviewing intent details before a live transfer flow is enabled.
 
 ## Implemented
 
-- Initializes Anoma's WASM cryptographic layer.
-- Creates or restores a passkey-derived Anoma keyring.
-- Registers the discovery key with the official Anoma Indexer.
-- Fetches encrypted resources, decrypts them locally and calculates the available private USDT balance.
-- Connects an injected EVM wallet to BNB Smart Chain.
-- Deposits USDT through the Anoma SDK mint flow and Permit2 authorization.
-- Sends private USDT to a validated Anoma Pay Address.
-- Withdraws private USDT to an EVM address.
-- Polls the Anoma proving backend until a transaction is proven or reaches a terminal failure.
-- Displays transaction status and the resulting BNB transaction hash.
+- Initializes the Anoma SDK's WASM bindings with `initSdk()`.
+- Creates/restores a passkey-derived Anoma keyring with WebAuthn PRF.
+- Generates a protocol-valid Anoma Pay Address using the SDK.
+- Validates recipient Pay Addresses with the SDK checksum/parser.
+- Builds shareable payment request links.
+- Validates amount, asset, network, purpose and privacy expectation through a preflight endpoint.
+- Explicitly reports that no transaction has been submitted and no funds have moved.
+- Surfaces privacy review questions instead of claiming unverified privacy guarantees.
 
-## Stack
+## Current integration boundary
 
-- Next.js 15 / React 19
-- `@anomaorg/anoma-app-sdk` 2.0.1
-- wagmi + viem for BNB wallet connection and typed-data authorization
-- WebAuthn passkeys for key derivation
+The current published SDK package exposes the cryptographic/domain functions used here, but the backend/indexer API client surface described in older documentation is not exported by the installed package version. This build therefore does **not** claim to execute Anoma transfers. The preflight API remains a validation and UX layer only.
+
+To enable live transfers, the project still needs the current supported backend/indexer integration and a verified BNB chain configuration (forwarder, transfer verifying key, fee keys, token registry). Do not treat the preflight result as a transaction receipt.
 
 ## Run locally
 
-Node.js 22+ is required.
+Node.js 22+.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000 over HTTPS or localhost so WebAuthn passkeys work. Install an EVM wallet with BNB Smart Chain support and hold a small amount of BNB for the public deposit authorization.
+Open on localhost or HTTPS for WebAuthn passkey support.
 
-## BNB token
+## Privacy and safety
 
-The current demo targets BNB Smart Chain mainnet and USDT:
-
-- Network: BNB Smart Chain (chain ID 56)
-- Token: USDT
-- Contract: `0x55d398326f99059fF775485246999027B3197955`
-- Decimals: 18
-
-The Anoma SDK resolves its BNB forwarder from `allSupportedChains`. Backend, Indexer and Envio endpoints are configurable through:
-
-- `NEXT_PUBLIC_ANOMA_BACKEND_URL`
-- `NEXT_PUBLIC_ANOMA_INDEXER_URL`
-- `NEXT_PUBLIC_ANOMA_ENVIO_URL`
-
-Defaults use Anoma's published service endpoints.
-
-## Privacy model
-
-- Public: protocol adapter and forwarder interactions, transaction timing, and the aggregate shielded-pool activity.
-- Private to the user: encrypted resource values and ownership details, decrypted locally with the user's keyring.
-- Proving infrastructure: temporarily processes witness data to construct proofs. It does not receive the user's authority key or the ability to spend funds on the user's behalf.
-
-A deposit from a public wallet is not itself private. The privacy benefit applies to subsequent shielded resource transfers. See Anoma's [trust model](https://docs.anoma.net/anoma-pay-trust-model).
-
-## Safety
-
-This is an experimental hackathon application, not audited software. Verify the network, token, amount and recipient before signing. Never enter a seed phrase or private key into this app. The passkey-derived keyring stays in browser memory and is never sent to the server.
+- The private keyring stays in browser memory.
+- The app stores only the public WebAuthn credential ID in localStorage to locate the passkey on a later visit.
+- The app never asks for a seed phrase or private key.
+- The proving service in a real Anoma transaction temporarily handles witness data; it does not receive the user's authority key or the ability to spend on their behalf.
+- This is experimental hackathon software and is not audited.
 
 ## References
 
-- [Anoma App SDK](https://docs.anoma.net/sdk-overview)
-- [Build a Simple App](https://docs.anoma.net/build-simple-app)
-- [Transfers](https://docs.anoma.net/transfers)
-- [Resources](https://docs.anoma.net/resources)
-- [Security, Compliance and Trust Model](https://docs.anoma.net/anoma-pay-trust-model)
+- [Anoma SDK](https://github.com/anoma/anoma-app-sdk)
+- [Anoma key management](https://docs.anoma.net/key-management)
+- [Anoma Pay trust model](https://docs.anoma.net/anoma-pay-trust-model)
