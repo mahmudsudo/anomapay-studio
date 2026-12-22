@@ -43,7 +43,7 @@ export default function Home(){
     if(credential)localStorage.setItem(CREDENTIAL_KEY,toBase64Url((credential as PublicKeyCredential).rawId));
    }
    if(!credential)throw new Error("Passkey operation was cancelled.");
-   const next=createUserKeyringFromPasskey(credential as PublicKeyCredential);
+   const next=createUserKeyringFromPasskey(credential as PublicKeyCredential, PRF_SALT);
    setKeyring(next);setPayAddress(getPayAddressFromKeyring(next));
    setMessage("Passkey identity ready. The private keyring is held in memory and is not sent to this app's server.");
   }catch(e){setMessage(e instanceof Error?e.message:"Could not create the Anoma identity.");}
